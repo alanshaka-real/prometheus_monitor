@@ -46,9 +46,10 @@
 import { ref, reactive, onMounted, onUnmounted, watch } from 'vue'
 import { EditorView, keymap, placeholder as cmPlaceholder } from '@codemirror/view'
 import { EditorState } from '@codemirror/state'
-import { javascript } from '@codemirror/lang-javascript'
 import { autocompletion } from '@codemirror/autocomplete'
+import { PromQLExtension } from '@prometheus-io/codemirror-promql'
 import { CaretRight, WarningFilled, CircleCloseFilled, Clock, ArrowDown, Document } from '@element-plus/icons-vue'
+import { ElMessage } from 'element-plus'
 import { fetchMetricNames } from '@/api/prometheus/query'
 import type { QueryHistory, UnitFormat } from '@/types/prometheus'
 import TemplateBrowser from './TemplateBrowser.vue'
@@ -81,6 +82,7 @@ watch(() => props.history, (val) => {
 }, { immediate: true })
 
 const metricNames = ref<string[]>([])
+let metricLoadErrorShown = false
 
 const promqlFunctions = [
   'rate', 'irate', 'increase', 'sum', 'avg', 'min', 'max', 'count',
@@ -123,14 +125,21 @@ onMounted(async () => {
     const nameData = namesRes?.data?.list || namesRes?.data || []
     metricNames.value = (Array.isArray(nameData) ? nameData : []).map((item: any) => typeof item === 'string' ? item : item.name || item)
   } catch (e) {
-    // ignore
+    if (!metricLoadErrorShown) {
+      metricLoadErrorShown = true
+      ElMessage.warning('指标加载失败，请检查数据源连接')
+    }
   }
 
   if (!editorRef.value) return
+
+  // Configure PromQL language extension with syntax highlighting & autocomplete
+  const promqlExtension = new PromQLExtension()
+
   const state = EditorState.create({
     doc: props.modelValue || '',
     extensions: [
-      javascript(),
+      promqlExtension.asExtension(),
       autocompletion({ override: [promqlCompletions] }),
       cmPlaceholder('输入 PromQL 表达式，例如: rate(http_requests_total[5m])'),
       keymap.of([{ key: 'Ctrl-Enter', run: () => { handleExecute(); return true } }]),

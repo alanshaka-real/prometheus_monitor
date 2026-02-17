@@ -83,7 +83,7 @@ const loadWorkspace = async () => {
   if (!workspaceId.value || workspaceId.value.startsWith(':')) return
   try {
     const res = await fetchWorkspaceDetail(workspaceId.value)
-    const ws = (res as any)?.data?.workspace
+    const ws = (res as any)?.workspace
     if (ws) {
       form.name = ws.name || ''
       form.description = ws.description || ''

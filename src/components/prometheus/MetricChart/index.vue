@@ -2,7 +2,11 @@
   <div ref="chartRef" class="metric-chart" :style="{ height: height + 'px' }">
     <!-- Text type: rendered as HTML instead of ECharts -->
     <div v-if="type === 'text'" class="text-panel">
-      <div class="text-content" v-html="textContent"></div>
+      <div class="text-content">
+        <div style="text-align:center;padding:20px;">
+          <span class="text-value" :style="{ color: textContent.color }">{{ textContent.value }}</span>
+        </div>
+      </div>
     </div>
     <!-- Table type: rendered as HTML table -->
     <div v-else-if="type === 'table'" class="table-panel">
@@ -52,6 +56,10 @@ const props = withDefaults(defineProps<{
 
 const chartRef = ref<HTMLElement>()
 let chart: echarts.ECharts | null = null
+
+// SECURITY: Escape HTML special characters in tooltip content to prevent XSS
+const escapeHtml = (s: string): string =>
+  s.replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c] || c))
 
 const fmt = (val: number): string => {
   if (props.unitFormat && props.unitFormat !== 'none') {
@@ -138,12 +146,12 @@ const getLineOrBarOption = () => {
   return {
     tooltip: { trigger: 'axis', formatter: (params: any) => {
       if (!Array.isArray(params)) return ''
-      const time = isMatrix ? new Date(params[0]?.data?.[0]).toLocaleString() : ''
+      const time = isMatrix ? escapeHtml(new Date(params[0]?.data?.[0]).toLocaleString()) : ''
       let html = time ? `<div style="margin-bottom:4px">${time}</div>` : ''
       params.forEach((p: any) => {
         const val = isMatrix ? p.data[1] : p.value
-        const formatted = typeof val === 'number' ? fmt(val) : val
-        html += `<div>${p.marker} ${p.seriesName}: <b>${formatted}</b></div>`
+        const formatted = typeof val === 'number' ? escapeHtml(fmt(val)) : escapeHtml(String(val))
+        html += `<div>${p.marker} ${escapeHtml(p.seriesName)}: <b>${formatted}</b></div>`
       })
       return html
     }},
@@ -197,7 +205,7 @@ const getPieOption = () => {
   return {
     tooltip: {
       trigger: 'item',
-      formatter: (p: any) => `${p.name}: <b>${fmt(p.value)}</b> (${p.percent}%)`
+      formatter: (p: any) => `${escapeHtml(p.name)}: <b>${escapeHtml(fmt(p.value))}</b> (${p.percent}%)`
     },
     legend: props.showLegend ? { bottom: 0, type: 'scroll', textStyle: { fontSize: 11 } } : undefined,
     series: [{
@@ -248,8 +256,8 @@ const getHeatmapOption = () => {
     tooltip: {
       position: 'top',
       formatter: (p: any) => {
-        const time = new Date(timestamps[p.data[0]]).toLocaleString()
-        return `${time}<br/>${yLabels[p.data[1]]}: <b>${fmt(p.data[2])}</b>`
+        const time = escapeHtml(new Date(timestamps[p.data[0]]).toLocaleString())
+        return `${time}<br/>${escapeHtml(yLabels[p.data[1]])}: <b>${escapeHtml(fmt(p.data[2]))}</b>`
       }
     },
     grid: { top: 10, right: 50, bottom: props.showLegend ? 40 : 20, left: 10, containLabel: true },
@@ -307,10 +315,10 @@ const tableData = computed(() => {
 
 // ---- Text type: computed content ----
 const textContent = computed(() => {
-  if (!props.data?.data?.result?.length) return '<span style="color:#999">暂无数据</span>'
+  if (!props.data?.data?.result?.length) return { value: '暂无数据', color: '#999' }
   const numVal = getLatestValue()
   const color = getThresholdColor(numVal, '#303133')
-  return `<div style="text-align:center;padding:20px;"><span style="font-size:32px;font-weight:bold;color:${color}">${fmt(numVal)}</span></div>`
+  return { value: fmt(numVal), color }
 })
 
 // ===================== Build & Render =====================
@@ -398,6 +406,10 @@ watch(() => [props.data, props.type, props.unitFormat], () => { nextTick(renderC
 }
 .metric-table tbody tr:hover {
   background: var(--el-fill-color-lighter, #fafafa);
+}
+.text-value {
+  font-size: 32px;
+  font-weight: bold;
 }
 .no-data {
   color: #999;

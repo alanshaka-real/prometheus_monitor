@@ -11,4 +11,6 @@ src/types/import/components.d.ts
 .auto-import.json
 
 # Prometheus Server 和组件软件安装包
-prometheus_soft/**/*.tar.gz
+prometheus_soft/
+CLAUDE.md
+.dev-logs/

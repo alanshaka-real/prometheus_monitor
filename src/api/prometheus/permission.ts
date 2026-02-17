@@ -1,8 +1,12 @@
 import request from '@/utils/http'
+import { withCache } from '@/utils/cache'
 
-export function fetchRoles() {
+const CACHE_TTL_5MIN = 5 * 60 * 1000
+
+export function fetchRoles(params?: { current?: number; size?: number }) {
   return request.get<Api.Prometheus.ListResponse>({
-    url: '/api/prometheus/roles'
+    url: '/api/prometheus/roles',
+    params
   })
 }
 
@@ -26,10 +30,14 @@ export function deleteRole(id: string) {
   })
 }
 
-export function fetchPermissions() {
-  return request.get<Api.Prometheus.ListResponse>({
-    url: '/api/prometheus/permissions'
-  })
+export function fetchPermissions(params?: { current?: number; size?: number }) {
+  return withCache('permissions-tree', () =>
+    request.get<Api.Prometheus.ListResponse>({
+      url: '/api/prometheus/permissions',
+      params
+    }),
+    CACHE_TTL_5MIN
+  )
 }
 
 export function createPermission(data: Record<string, any>) {
@@ -52,7 +60,7 @@ export function deletePermission(id: string) {
   })
 }
 
-export function fetchAuditLogs(params?: { userId?: string; action?: string; startTime?: string; endTime?: string }) {
+export function fetchAuditLogs(params?: { userId?: string; action?: string; startTime?: string; endTime?: string; current?: number; size?: number }) {
   return request.get<Api.Prometheus.ListResponse>({
     url: '/api/prometheus/audit-logs',
     params

@@ -116,7 +116,12 @@
           class="notice-button relative"
           @click="visibleNotice"
         >
-          <div class="absolute top-2 right-2 size-1.5 !bg-danger rounded-full"></div>
+          <div
+            v-if="notificationStore.counts.total > 0"
+            class="absolute -top-0.5 -right-0.5 min-w-4 h-4 px-1 text-[10px] leading-4 text-center text-white rounded-full !bg-danger"
+          >
+            {{ notificationStore.counts.total > 99 ? '99+' : notificationStore.counts.total }}
+          </div>
         </ArtIconButton>
 
         <!-- 聊天按钮 -->
@@ -182,6 +187,8 @@
   import { themeAnimation } from '@/utils/ui/animation'
   import { useCommon } from '@/hooks/core/useCommon'
   import { useHeaderBar } from '@/hooks/core/useHeaderBar'
+  import { useNotificationStore } from '@/store/modules/prometheus/notification'
+  import { useMessageWebSocket } from '@/hooks/useMessageWebSocket'
   import ArtUserMenu from './widget/ArtUserMenu.vue'
 
   defineOptions({ name: 'ArtHeaderBar' })
@@ -219,6 +226,9 @@
   const { language } = storeToRefs(userStore)
   const { menuList } = storeToRefs(menuStore)
 
+  const notificationStore = useNotificationStore()
+  const { connect: connectMessageWs } = useMessageWebSocket()
+
   const showNotice = ref(false)
   const notice = ref(null)
 
@@ -233,6 +243,9 @@
   onMounted(() => {
     initLanguage()
     document.addEventListener('click', bodyCloseNotice)
+    // Initialize message WebSocket and load notification counts
+    connectMessageWs()
+    notificationStore.loadCounts()
   })
 
   onUnmounted(() => {

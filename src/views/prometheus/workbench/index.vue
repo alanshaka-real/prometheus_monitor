@@ -79,7 +79,7 @@ const loadWorkspaces = async () => {
       keyword: searchKeyword.value || undefined,
       status: filterStatus.value || undefined
     })
-    workspaces.value = (res as any)?.data?.list || []
+    workspaces.value = (res as any)?.list || []
   } catch (e) {
     // ignore
   } finally {

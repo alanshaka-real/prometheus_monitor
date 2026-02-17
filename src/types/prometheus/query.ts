@@ -4,8 +4,47 @@ export interface PromQLQuery {
   start?: number
   end?: number
   step?: string
+  instanceId?: string
 }
 
+/** Prometheus instant query result (vector/scalar) */
+export interface PrometheusInstantResult {
+  status: 'success' | 'error'
+  data: {
+    resultType: 'vector' | 'scalar' | 'string'
+    result: PrometheusVectorItem[]
+  }
+  errorType?: string
+  error?: string
+}
+
+/** Prometheus range query result (matrix) */
+export interface PrometheusRangeResult {
+  status: 'success' | 'error'
+  data: {
+    resultType: 'matrix'
+    result: PrometheusMatrixItem[]
+  }
+  errorType?: string
+  error?: string
+}
+
+/** Vector result item (instant query) */
+export interface PrometheusVectorItem {
+  metric: Record<string, string>
+  value: [number, string]
+}
+
+/** Matrix result item (range query) */
+export interface PrometheusMatrixItem {
+  metric: Record<string, string>
+  values: [number, string][]
+}
+
+/** Union of instant and range query results */
+export type PrometheusQueryResult = PrometheusInstantResult | PrometheusRangeResult
+
+/** Legacy alias for backward compatibility */
 export interface QueryResult {
   status: 'success' | 'error'
   data: {
@@ -20,6 +59,18 @@ export interface QueryResultItem {
   metric: Record<string, string>
   value?: [number, string]
   values?: [number, string][]
+}
+
+/** Prometheus metadata for a metric */
+export interface PrometheusMetricMetadata {
+  type: 'counter' | 'gauge' | 'histogram' | 'summary' | 'untyped'
+  help: string
+  unit: string
+}
+
+/** Prometheus series labels */
+export interface PrometheusSeriesLabels {
+  [key: string]: string
 }
 
 export interface QueryHistory {

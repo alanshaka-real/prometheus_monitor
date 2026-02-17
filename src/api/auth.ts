@@ -20,7 +20,7 @@ export function fetchLogin(params: Api.Auth.LoginParams) {
  */
 export function fetchGetUserInfo() {
   return request.get<Api.Auth.UserInfo>({
-    url: '/api/user/info'
+    url: '/api/prometheus/user/info'
   })
 }
 
@@ -31,7 +31,7 @@ export function fetchGetUserInfo() {
  */
 export function updateUserProfile(data: Record<string, any>) {
   return request.put<Api.Auth.UserInfo>({
-    url: '/api/user/profile',
+    url: '/api/prometheus/user/profile',
     params: data
   })
 }
@@ -42,7 +42,7 @@ export function updateUserProfile(data: Record<string, any>) {
  */
 export function changePassword(data: { currentPassword: string; newPassword: string; confirmPassword: string }) {
   return request.put({
-    url: '/api/user/password',
+    url: '/api/prometheus/user/password',
     params: data
   })
 }

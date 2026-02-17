@@ -57,6 +57,36 @@
     )
   }
 
+  // SECURITY: Sanitize SVG content by removing script tags and event handlers
+  // SVG content is loaded from trusted local assets only, but we sanitize as defense-in-depth
+  const sanitizeSvg = (svgString: string): string => {
+    const parser = new DOMParser()
+    const doc = parser.parseFromString(svgString, 'image/svg+xml')
+
+    // Remove all <script> elements
+    doc.querySelectorAll('script').forEach(el => el.remove())
+
+    // Remove all event handler attributes (on*)
+    const allElements = doc.querySelectorAll('*')
+    allElements.forEach(el => {
+      Array.from(el.attributes).forEach(attr => {
+        if (attr.name.toLowerCase().startsWith('on')) {
+          el.removeAttribute(attr.name)
+        }
+      })
+      // Remove javascript: URLs in href/xlink:href
+      ;['href', 'xlink:href'].forEach(attrName => {
+        const val = el.getAttribute(attrName)
+        if (val && val.trim().toLowerCase().startsWith('javascript:')) {
+          el.removeAttribute(attrName)
+        }
+      })
+    })
+
+    const serializer = new XMLSerializer()
+    return serializer.serializeToString(doc.documentElement)
+  }
+
   // 加载 SVG 文件内容
   const loadSvgContent = async () => {
     if (!props.src) {
@@ -71,7 +101,7 @@
       }
 
       const content = await response.text()
-      svgContent.value = applyThemeToSvg(content)
+      svgContent.value = sanitizeSvg(applyThemeToSvg(content))
     } catch (error) {
       console.error('Failed to load SVG:', error)
       svgContent.value = ''

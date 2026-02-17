@@ -237,16 +237,35 @@ export interface NodeExporterConfig extends ComponentConfigBase {
 }
 
 export interface BlackboxExporterConfig extends ComponentConfigBase {
-  // No extra fields; backend auto-generates default blackbox.yml
+  blackboxTimeout?: string
+  blackboxProbeHttpMethod?: string
+  blackboxProbeHttpValidCodes?: string
+  blackboxProbeFollowRedirects?: boolean
+  blackboxProbePreferredIp?: string
+  blackboxProbeTlsInsecure?: boolean
+  blackboxEnableIcmp?: boolean
+  blackboxEnableTcp?: boolean
 }
 
 export interface ProcessExporterConfig extends ComponentConfigBase {
   processNames?: string
+  processUseConfig?: boolean
+  processConfigYaml?: string
+  processChildren?: boolean
+  processThreads?: boolean
+  processRecheck?: boolean
+  processGatherSmaps?: boolean
 }
 
 export interface CadvisorConfig extends ComponentConfigBase {
   dockerOnly?: boolean
   housekeepingInterval?: string
+  cadvisorStorageDuration?: string
+  cadvisorDisableMetrics?: string
+  cadvisorEnableLoadReader?: boolean
+  cadvisorStoreContainerLabels?: boolean
+  cadvisorWhitelistedLabels?: string
+  cadvisorMaxProcs?: number
 }
 
 export interface MysqlExporterConfig extends ComponentConfigBase {
@@ -254,15 +273,35 @@ export interface MysqlExporterConfig extends ComponentConfigBase {
   mysqlPassword: string
   mysqlHost?: string
   mysqlPort?: number
+  mysqlCollectSlaveStatus?: boolean
+  mysqlCollectInfoSchemaTables?: boolean
+  mysqlCollectPerfSchemaEvents?: boolean
+  mysqlCollectAutoIncrementColumns?: boolean
+  mysqlCollectBinlogSize?: boolean
+  mysqlCollectGlobalVariables?: boolean
+  mysqlCollectGlobalStatus?: boolean
+  mysqlLockWaitTimeout?: number
 }
 
 export interface RedisExporterConfig extends ComponentConfigBase {
   redisAddr: string
   redisPassword?: string
+  redisIsCluster?: boolean
+  redisIsSentinel?: boolean
+  redisIncludeSystemMetrics?: boolean
+  redisConnectionTimeout?: string
+  redisNamespace?: string
+  redisCheckKeys?: string
+  redisSkipTlsVerification?: boolean
 }
 
 export interface NginxExporterConfig extends ComponentConfigBase {
   nginxScrapeUri: string
+  nginxIsPlus?: boolean
+  nginxTimeout?: string
+  nginxRetries?: number
+  nginxRetryInterval?: string
+  nginxSslVerify?: boolean
 }
 
 export type ComponentConfigMap = {

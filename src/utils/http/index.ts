@@ -32,6 +32,19 @@ const UNAUTHORIZED_DEBOUNCE_TIME = 3000
 let isUnauthorizedErrorShown = false
 let unauthorizedTimer: NodeJS.Timeout | null = null
 
+/** Token刷新状态 */
+let isRefreshing = false
+let refreshSubscribers: ((token: string) => void)[] = []
+
+function subscribeTokenRefresh(cb: (token: string) => void) {
+  refreshSubscribers.push(cb)
+}
+
+function onTokenRefreshed(token: string) {
+  refreshSubscribers.forEach((cb) => cb(token))
+  refreshSubscribers = []
+}
+
 /** 扩展 AxiosRequestConfig */
 interface ExtendedAxiosRequestConfig extends AxiosRequestConfig {
   showErrorMessage?: boolean
@@ -85,11 +98,19 @@ axiosInstance.interceptors.response.use(
   (response: AxiosResponse<BaseResponse>) => {
     const { code, msg } = response.data
     if (code === ApiStatus.success) return response
-    if (code === ApiStatus.unauthorized) handleUnauthorizedError(msg)
+    if (code === ApiStatus.unauthorized) {
+      return handleTokenRefresh(response.config).then(() => {
+        return axiosInstance.request(response.config)
+      })
+    }
     throw createHttpError(msg || $t('httpMsg.requestFailed'), code)
   },
   (error) => {
-    if (error.response?.status === ApiStatus.unauthorized) handleUnauthorizedError()
+    if (error.response?.status === ApiStatus.unauthorized) {
+      return handleTokenRefresh(error.config).then(() => {
+        return axiosInstance.request(error.config)
+      })
+    }
     return Promise.reject(handleError(error))
   }
 )
@@ -97,6 +118,64 @@ axiosInstance.interceptors.response.use(
 /** 统一创建HttpError */
 function createHttpError(message: string, code: number) {
   return new HttpError(message, code)
+}
+
+/** 尝试刷新Token，失败则登出 */
+async function handleTokenRefresh(originalConfig: any): Promise<void> {
+  const userStore = useUserStore()
+  const { refreshToken: storedRefreshToken } = userStore
+
+  // Skip refresh for refresh and login requests to avoid infinite loops
+  if (
+    originalConfig?.url?.includes('/api/auth/refresh') ||
+    originalConfig?.url?.includes('/api/auth/login')
+  ) {
+    handleUnauthorizedError()
+  }
+
+  if (!storedRefreshToken) {
+    handleUnauthorizedError()
+  }
+
+  if (isRefreshing) {
+    // Queue requests while refreshing
+    return new Promise<void>((resolve) => {
+      subscribeTokenRefresh((newToken: string) => {
+        if (originalConfig?.headers) {
+          originalConfig.headers['Authorization'] = newToken
+        }
+        resolve()
+      })
+    })
+  }
+
+  isRefreshing = true
+
+  try {
+    const res = await axios.post<BaseResponse<{ token: string; refreshToken: string }>>(
+      `${VITE_API_URL}/api/auth/refresh`,
+      { refreshToken: storedRefreshToken },
+      { timeout: REQUEST_TIMEOUT }
+    )
+
+    if (res.data.code === ApiStatus.success && res.data.data?.token) {
+      const newToken = res.data.data.token
+      userStore.setToken(newToken, res.data.data.refreshToken || storedRefreshToken)
+
+      // Update original request with new token
+      if (originalConfig?.headers) {
+        originalConfig.headers['Authorization'] = newToken
+      }
+
+      onTokenRefreshed(newToken)
+      return
+    }
+    handleUnauthorizedError()
+  } catch {
+    handleUnauthorizedError()
+  } finally {
+    isRefreshing = false
+  }
 }
 
 /** 处理401错误（带防抖） */

@@ -1,4 +1,7 @@
 import request from '@/utils/http'
+import { withCache } from '@/utils/cache'
+
+const CACHE_TTL_10MIN = 10 * 60 * 1000
 
 export function instantQuery(params: { query: string; time?: number; instanceId?: string }) {
   return request.get<Api.Prometheus.DetailResponse>({
@@ -34,9 +37,12 @@ export function fetchPromQLTemplates() {
 }
 
 export function fetchTemplateTree() {
-  return request.get<Api.Prometheus.DetailResponse>({
-    url: '/api/prometheus/query/templates/tree'
-  })
+  return withCache('promql-template-tree', () =>
+    request.get<Api.Prometheus.DetailResponse>({
+      url: '/api/prometheus/query/templates/tree'
+    }),
+    CACHE_TTL_10MIN
+  )
 }
 
 export function fetchExporterInstances(exporterType: string) {

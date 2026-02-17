@@ -59,7 +59,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, onMounted, nextTick } from 'vue'
+import { ref, onMounted, onUnmounted, nextTick } from 'vue'
 import * as echarts from 'echarts'
 import HealthScore from '@/components/prometheus/HealthScore/index.vue'
 import { fetchHealthScore } from '@/api/prometheus/cluster'
@@ -84,11 +84,17 @@ const loadHealthData = async () => {
   }
 }
 
+let radarChart: echarts.ECharts | null = null
+let trendChart: echarts.ECharts | null = null
+
+const handleRadarResize = () => { radarChart?.resize() }
+const handleTrendResize = () => { trendChart?.resize() }
+
 const renderCharts = () => {
   nextTick(() => {
     // Radar chart
     if (radarRef.value) {
-      const radarChart = echarts.init(radarRef.value)
+      radarChart = echarts.init(radarRef.value)
       radarChart.setOption({
         radar: {
           indicator: healthData.value.categories.map((c: any) => ({ name: c.name, max: 100 })),
@@ -104,12 +110,12 @@ const renderCharts = () => {
         }],
         tooltip: {}
       })
-      window.addEventListener('resize', () => radarChart.resize())
+      window.addEventListener('resize', handleRadarResize)
     }
 
     // Trend chart
     if (trendRef.value) {
-      const trendChart = echarts.init(trendRef.value)
+      trendChart = echarts.init(trendRef.value)
       trendChart.setOption({
         tooltip: { trigger: 'axis' },
         grid: { top: 10, right: 16, bottom: 30, left: 40 },
@@ -121,7 +127,7 @@ const renderCharts = () => {
           markLine: { data: [{ yAxis: 80, lineStyle: { color: '#faad14', type: 'dashed' }, label: { formatter: '警戒线' } }] }
         }]
       })
-      window.addEventListener('resize', () => trendChart.resize())
+      window.addEventListener('resize', handleTrendResize)
     }
   })
 }
@@ -129,5 +135,14 @@ const renderCharts = () => {
 onMounted(async () => {
   await loadHealthData()
   renderCharts()
+})
+
+onUnmounted(() => {
+  window.removeEventListener('resize', handleRadarResize)
+  window.removeEventListener('resize', handleTrendResize)
+  radarChart?.dispose()
+  trendChart?.dispose()
+  radarChart = null
+  trendChart = null
 })
 </script>

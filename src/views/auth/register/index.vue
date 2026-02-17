@@ -202,23 +202,20 @@
       await formRef.value.validate()
       loading.value = true
 
-      // TODO: 替换为真实 API 调用
-      // const params = {
-      //   username: formData.username,
-      //   password: formData.password
-      // }
-      // const res = await AuthService.register(params)
-      // if (res.code === ApiStatus.success) {
+      // TODO: [P2] 后端尚未提供 /api/auth/register 接口，需要后端 Agent2 实现注册接口后替换此 Mock 逻辑
+      // 预期接口: POST /api/auth/register  Body: { username, password }
+      // 预期响应: { code: 200, msg: "success", data: { userId: string } }
+      // 替换时使用如下调用:
+      //   import { fetchRegister } from '@/api/auth'
+      //   await fetchRegister({ username: formData.username, password: formData.password })
       //   ElMessage.success('注册成功')
       //   toLogin()
-      // }
 
-      // 模拟注册请求
-      setTimeout(() => {
-        loading.value = false
-        ElMessage.success('注册成功')
-        toLogin()
-      }, REDIRECT_DELAY)
+      // Mock: 模拟注册请求（等待后端接口就绪后移除）
+      await new Promise((resolve) => setTimeout(resolve, REDIRECT_DELAY))
+      loading.value = false
+      ElMessage.success('注册成功')
+      toLogin()
     } catch (error) {
       console.error('表单验证失败:', error)
       loading.value = false

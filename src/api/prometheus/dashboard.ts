@@ -1,4 +1,7 @@
 import request from '@/utils/http'
+import { withCache } from '@/utils/cache'
+
+const CACHE_TTL_10MIN = 10 * 60 * 1000
 
 export function fetchDashboards(params?: { tag?: string; keyword?: string }) {
   return request.get<Api.Prometheus.ListResponse>({
@@ -47,9 +50,12 @@ export function fetchTemplateById(id: string) {
 }
 
 export function fetchTemplateTree() {
-  return request.get<Api.Prometheus.DetailResponse>({
-    url: '/api/prometheus/dashboard/templates/tree'
-  })
+  return withCache('dashboard-template-tree', () =>
+    request.get<Api.Prometheus.DetailResponse>({
+      url: '/api/prometheus/dashboard/templates/tree'
+    }),
+    CACHE_TTL_10MIN
+  )
 }
 
 export function importTemplate(templateId: string) {

@@ -48,11 +48,17 @@
 </template>
 
 <script setup lang="ts">
-import { ref, onMounted, watch } from 'vue'
+import { ref, onMounted, onUnmounted, watch } from 'vue'
 import { MoreFilled, Rank } from '@element-plus/icons-vue'
+import { ElMessage } from 'element-plus'
 import MetricChart from '@/components/prometheus/MetricChart/index.vue'
 import type { Panel } from '@/types/prometheus'
 import { rangeQuery } from '@/api/prometheus/query'
+
+// Time constants (seconds)
+const SECONDS_PER_HOUR = 3600
+const SECONDS_PER_DAY = 86400
+const SECONDS_PER_WEEK = 604800
 
 const props = withDefaults(defineProps<{
   panels: Panel[]
@@ -82,7 +88,7 @@ const panelData = ref(new Map<string, any>())
  */
 const parseTimeRange = () => {
   const now = Math.floor(Date.now() / 1000)
-  let start = now - 3600
+  let start = now - SECONDS_PER_HOUR
   let end = now
 
   if (props.timeRange) {
@@ -95,7 +101,7 @@ const parseTimeRange = () => {
       if (match) {
         const val = parseInt(match[1])
         const unit = match[2]
-        const multiplier = unit === 's' ? 1 : unit === 'm' ? 60 : unit === 'h' ? 3600 : 86400
+        const multiplier = unit === 's' ? 1 : unit === 'm' ? 60 : unit === 'h' ? SECONDS_PER_HOUR : SECONDS_PER_DAY
         start = now - val * multiplier
       }
     } else if (from !== 'now') {
@@ -115,27 +121,35 @@ const parseTimeRange = () => {
   // Auto-calculate step based on duration
   const duration = end - start
   let step = '15s'
-  if (duration > 86400 * 7) step = '5m'
-  else if (duration > 86400) step = '1m'
-  else if (duration > 3600 * 6) step = '30s'
+  if (duration > SECONDS_PER_WEEK) step = '5m'
+  else if (duration > SECONDS_PER_DAY) step = '1m'
+  else if (duration > SECONDS_PER_HOUR * 6) step = '30s'
 
   return { start, end, step }
 }
 
 const loadAllPanelData = async () => {
   const { start, end, step } = parseTimeRange()
-  const promises = props.panels.map(async (panel) => {
-    if (!panel.promql) return
-    try {
-      const res = await rangeQuery({ query: panel.promql, start, end, step, instanceId: props.instanceId || undefined })
-      if (res.data) {
-        panelData.value.set(panel.id, res.data)
-      }
-    } catch (e) {
-      // ignore
-    }
-  })
-  await Promise.all(promises)
+  const promises = props.panels
+    .filter((panel) => !!panel.promql)
+    .map((panel) =>
+      rangeQuery({ query: panel.promql, start, end, step, instanceId: props.instanceId || undefined })
+        .then((res) => {
+          if (res.data) {
+            panelData.value.set(panel.id, res.data)
+          }
+          return { panelId: panel.id, status: 'fulfilled' as const }
+        })
+    )
+
+  const results = await Promise.allSettled(promises)
+  const rejected = results.filter((r): r is PromiseRejectedResult => r.status === 'rejected')
+
+  if (rejected.length > 0 && rejected.length < promises.length) {
+    ElMessage.warning(`${rejected.length} 个面板数据加载失败`)
+  } else if (rejected.length > 0 && rejected.length === promises.length) {
+    ElMessage.error('所有面板数据加载失败，请检查数据源连接')
+  }
 }
 
 // Expose refresh method so parent can trigger data reload
@@ -151,6 +165,10 @@ onMounted(() => {
   if (props.panels.length > 0) {
     loadAllPanelData()
   }
+})
+
+onUnmounted(() => {
+  panelData.value.clear()
 })
 
 // Reload data when panels structure changes (new panel added/removed)
